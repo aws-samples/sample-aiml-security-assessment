@@ -35,7 +35,11 @@ import pytest
 from botocore.exceptions import ClientError, EndpointConnectionError
 
 sys.path.insert(0, "aiml-security-assessment/functions/security/agentcore_assessments")
-from tests.test_helpers import extract_csv_data, assert_finding_schema
+from tests.test_helpers import (
+    assert_finding_schema,
+    assert_summary_response,
+    extract_csv_data,
+)
 
 # Load agentcore app module directly to avoid name collisions with other app.py files
 _ac_dir = os.path.abspath(
@@ -62133,11 +62137,13 @@ def _run_agentcore_handler(
     rows=None,
     side_effects=None,
     context=None,
+    responses=None,
 ):
     """Run lambda_handler with every check stubbed; return (findings, stubs).
 
     rows maps a check function name to the rows it returns; side_effects maps
-    one to a callable run in its place.
+    one to a callable run in its place. When given, responses collects the
+    handler's return value.
     """
     rows = rows or {}
     side_effects = side_effects or {}
@@ -62190,7 +62196,7 @@ def _run_agentcore_handler(
                 return_value=[],
             ),
         ):
-            agentcore_app.lambda_handler(
+            response = agentcore_app.lambda_handler(
                 {
                     "Region": "us-east-1" if region_index == 0 else "us-west-2",
                     "RegionIndex": region_index,
@@ -62199,6 +62205,8 @@ def _run_agentcore_handler(
                 },
                 context,
             )
+            if responses is not None:
+                responses.append(response)
     finally:
         for name, value in saved.items():
             setattr(agentcore_app, name, value)
@@ -62215,6 +62223,21 @@ def _row(check_id, finding="Row", status="Failed"):
         "Severity": "High",
         "Status": status,
     }
+
+
+def test_the_handler_response_is_a_summary_without_the_findings():
+    names = sorted(_handler_check_functions())
+    rows = {
+        name: [_row("AC-01", finding=f"{name} row {i}") for i in range(20)]
+        for name in names
+    }
+    responses = []
+    findings, _ = _run_agentcore_handler(rows=rows, responses=responses)
+    assert len(findings) >= 20 * len(names)
+    [response] = responses
+    body = assert_summary_response(response)
+    assert body["findings_count"] == len(findings)
+    assert body["s3_url"] == "s3://b/k"
 
 
 _ACCOUNT_LEGS = {

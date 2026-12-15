@@ -275,8 +275,15 @@ Each assessment Task has a `Catch` on `States.ALL` with an explicit
 `ResultPath` (`$.assessmentError` for the four direct services,
 `$.responsibleAIGRCError` and `$.owaspError` for the optional assessments) that
 routes to an `Incomplete` Pass state (`statusCode: 207`, `incomplete: true`),
-so one failed Lambda cannot abort the other branches. `Not Selected` and
-`Skipped` Pass states return a small marker object. Because the Parallel state
+so one failed Lambda cannot abort the other branches. A separate
+`States.DataLimitExceeded` catcher comes first and routes to the same state,
+because the Step Functions docs say `States.ALL` does not catch that error.
+These Tasks and `Generate Consolidated Report` keep only the Lambda `Payload`
+through `"ResultSelector": {"Payload.$": "$.Payload"}`. Step Functions checks
+the 256 KiB task-result quota before `ResultSelector` runs, so each Lambda must
+return a summary such as `message`, `report_url`, and `row_count`, and leave
+its findings in the S3 CSV. `Not Selected` and `Skipped` Pass states return a
+small marker object. Because the Parallel state
 uses `ResultPath: null`, its branch outputs are discarded and `OWASP Enabled?`
 still sees `OriginalInput`, `Region`, and `RegionIndex`.
 
@@ -756,7 +763,8 @@ existing branch exactly:
 
 - `<Service> Assessment Enabled?` (Choice) reading `$.OriginalInput.ServiceSelection['<key>']`, with `Default` set to `<Service> Assessment Not Selected`.
 - `<Service> Security Assessment` (Task) passing `Execution`, `StateMachine`, `Region`, and `RegionIndex` in its payload, with the standard Lambda `Retry` block.
-- A `Catch` on `States.ALL` with `"ResultPath": "$.assessmentError"` routing to `<Service> Assessment Incomplete`.
+- `"ResultSelector": {"Payload.$": "$.Payload"}`, and a handler that returns a summary rather than its findings.
+- A `Catch` with a `States.DataLimitExceeded` catcher followed by a `States.ALL` catcher, each with `"ResultPath": "$.assessmentError"` routing to `<Service> Assessment Incomplete`.
 - `<Service> Assessment Incomplete` and `<Service> Assessment Not Selected` Pass states that end the branch.
 
 <details>
@@ -789,7 +797,13 @@ existing branch exactly:
           "RegionIndex.$": "$.RegionIndex"
         }
       },
+      "ResultSelector": {"Payload.$": "$.Payload"},
       "Catch": [
+        {
+          "ErrorEquals": ["States.DataLimitExceeded"],
+          "ResultPath": "$.assessmentError",
+          "Next": "Comprehend Assessment Incomplete"
+        },
         {
           "ErrorEquals": ["States.ALL"],
           "ResultPath": "$.assessmentError",
@@ -813,6 +827,9 @@ existing branch exactly:
 ```
 
 The `Retry` block is omitted here for brevity; copy it from an existing branch.
+Add the Task to `CAUGHT_TASKS` in `tests/test_step_functions_task_results.py`,
+and assert the handler response with `assert_summary_response()` from
+`tests/test_helpers.py`.
 
 </details>
 
@@ -953,7 +970,7 @@ Follow [AGENTS.md](../AGENTS.md) and scope each grant correctly:
 
 In `aiml-security-assessment/statemachine/assessments.asl.json`:
 
-- Add a `<Standard> Enabled?` Choice state reading `$.OriginalInput.enable<Standard>`, and a `<Standard> Security Assessment` Task that invokes the new function, with a `Catch` to a `<Standard> Assessment Incomplete` state and a `<Standard> Assessment Skipped` default.
+- Add a `<Standard> Enabled?` Choice state reading `$.OriginalInput.enable<Standard>`, and a `<Standard> Security Assessment` Task that invokes the new function, with `"ResultSelector": {"Payload.$": "$.Payload"}`, a `States.DataLimitExceeded` catcher and then a `States.ALL` catcher to a `<Standard> Assessment Incomplete` state, and a `<Standard> Assessment Skipped` default. Register the Task in `tests/test_step_functions_task_results.py`.
 - Chain it after `OWASP Enabled?` inside the region Map: replace `End: true` with `Next` on each OWASP success, skipped, and incomplete route that must reach the new Choice.
 - Preserve `OriginalInput`, `Execution`, `Region`, `RegionIndex`, and other downstream fields on success, skipped, and caught-error paths. Set `ResultPath` explicitly on result-producing Task and Pass states as well as on `Catch`; a `Catch` `ResultPath` does not protect the success path. Test each path through the next Choice and the report-generation state.
 

@@ -15,6 +15,7 @@ import pytest
 import yaml
 
 from tests.test_consolidated_report import consolidated_app
+from tests.test_helpers import assert_summary_response
 from tests.test_owasp_checks import owasp_app
 from tests.test_optional_policy_baseline_wiring import CfnLoader
 import consolidate_html_reports as multi_report
@@ -326,6 +327,35 @@ def test_empty_selection_generates_an_explicit_scope_report_without_artifacts():
     )
 
 
+def test_report_handler_response_is_a_summary_without_the_findings():
+    selection = dict.fromkeys(SERVICES, "true")
+    results = {
+        service: {
+            key: [{**_row(service), "Finding": f"Row {i}"} for i in range(200)]
+            for key in reports
+        }
+        for service, reports in _results(selection).items()
+    }
+    event = {
+        "Execution": {"Name": EXECUTION},
+        "OriginalInput": {
+            "ServiceSelection": selection,
+            "ResolvedRegions": {"regions": REGIONS},
+        },
+    }
+    client = MagicMock()
+    client.get_caller_identity.return_value = {"Account": "111122223333"}
+    with (
+        patch.object(consolidated_app.boto3, "client", return_value=client),
+        patch.object(consolidated_app, "get_assessment_results", return_value=results),
+        patch.object(consolidated_app, "write_html_to_s3", return_value="report.html"),
+        patch.object(consolidated_app, "delete_permissions_cache"),
+    ):
+        response = consolidated_app.lambda_handler(event, None)
+    body = assert_summary_response(response)
+    assert body["report_location"].endswith("/report.html")
+
+
 @pytest.mark.parametrize("empty", [False, True])
 def test_multi_account_scope_matches_single_account_and_ignores_deselected_csvs(
     tmp_path, monkeypatch, empty
@@ -473,6 +503,42 @@ def test_owasp_handler_preserves_remaining_evidence_and_writes_selection_notices
     assert any(
         r["Status"] == "Failed" and "FS-51" in r["Finding_Details"] for r in rows
     )
+
+
+def test_owasp_handler_response_is_a_summary_without_the_findings(monkeypatch):
+    monkeypatch.setenv("AIML_ASSESSMENT_BUCKET_NAME", "test-assessment-bucket")
+    sources = [
+        {
+            **_row("bedrock"),
+            "Check_ID": "FS-51",
+            "Finding": f"Source {i}",
+            "Status": "Failed",
+            "Severity": "High",
+        }
+        for i in range(200)
+    ]
+    with (
+        patch.object(
+            owasp_app, "_read_service_csvs_for_region", return_value=(sources, [])
+        ),
+        patch.object(owasp_app, "check_system_prompt_in_lambda_env", return_value=[]),
+        patch.object(
+            owasp_app, "check_system_prompt_disclosure_denied_topic", return_value=[]
+        ),
+        patch.object(owasp_app, "write_to_s3", return_value="report.csv") as write,
+    ):
+        result = owasp_app.lambda_handler(
+            {
+                "Execution": {"Name": EXECUTION},
+                "Region": REGIONS[0],
+                "ServiceSelection": dict.fromkeys(SERVICES, "true"),
+            },
+            None,
+        )
+    rows = list(csv.DictReader(write.call_args.kwargs["csv_content"].splitlines()))
+    body = assert_summary_response(result)
+    assert body["row_count"] == len(rows)
+    assert body["report_url"] == "report.csv"
 
 
 def test_legacy_post_build_gate_rejects_missing_bedrock_csv(tmp_path):

@@ -63,6 +63,10 @@ a check, lens, standard, or report UI changes.
   Set `ResultPath` explicitly on result-producing `Task` and `Pass` states as well as on
   `Catch`; a catch-path `ResultPath` does not protect successful transitions. Test through the
   following `Choice` and report state.
+- Step Functions caps a Lambda task result at 256 KiB and checks it before `ResultSelector`.
+  Return a summary from each assessment handler, never its findings. Give each assessment and
+  report Task `"ResultSelector": {"Payload.$": "$.Payload"}`, and catch
+  `States.DataLimitExceeded` in its own catcher before `States.ALL`.
 - A direct service Lambda uses an explicit regional client, passes `region=` to each
   `create_finding()` call, and writes a region-suffixed CSV keyed on `Execution.Name`.
   Responsible AI GRC runs once at `RegionIndex == 0` when GRC or OWASP is enabled and writes an

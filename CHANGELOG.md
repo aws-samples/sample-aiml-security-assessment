@@ -423,6 +423,11 @@ back `Passed` names what it could not read.
   appear under Legacy Compatibility. Service switch descriptions explain
   reduced derived Agentic AI, AISF, and OWASP coverage. Parameter names,
   defaults, and allowed values are unchanged.
+- The assessment state machine catches `States.DataLimitExceeded` explicitly
+  on each service and OWASP task, so a Lambda result over the Step Functions
+  256 KiB quota marks only that branch incomplete instead of possibly failing
+  the execution. The service, OWASP, and report tasks keep only the Lambda
+  `Payload`, which removes the invoke metadata from execution history.
 
 ### Deprecated
 
@@ -609,6 +614,10 @@ back `Passed` names what it could not read.
   multi-account CodeBuild project with this revision to redeploy the SageMaker
   AI assessment Lambda. No infrastructure template, member-role StackSet, or
   IAM update is required.
+- **State machine task results:** Run the single-account or multi-account
+  CodeBuild project with this revision to redeploy the assessment state
+  machine. No Lambda code, IAM, infrastructure template, or member-role
+  StackSet change is required.
 
 These instructions assume the 2.0.0 prerequisites below are already applied.
 When upgrading from an earlier release, complete the 2.0.0 member-role and

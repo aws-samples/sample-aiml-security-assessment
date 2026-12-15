@@ -19,7 +19,11 @@ from unittest.mock import call, patch, MagicMock
 from botocore.exceptions import EndpointConnectionError, ClientError
 import pytest
 
-from tests.test_helpers import extract_csv_data, assert_finding_schema
+from tests.test_helpers import (
+    assert_finding_schema,
+    assert_summary_response,
+    extract_csv_data,
+)
 
 # Load sagemaker app module directly to avoid name collisions
 _sm_dir = os.path.abspath(
@@ -3393,6 +3397,14 @@ class TestSageMakerHandlerIsolationAndDeadline:
                 context,
             )
         return response, captured["rows"], calls, scp_reader, write
+
+    def test_the_response_is_a_summary_without_the_findings(self):
+        response, rows, _, _, write = self._run()
+        write.assert_called_once()
+        assert len(rows) > 10
+        body = assert_summary_response(response)
+        assert body["row_count"] == len(rows)
+        assert body["report_url"] == "s3://b/r.csv"
 
     def test_one_failing_check_is_one_incomplete_row_and_the_csv_is_written(self):
         failing = (
