@@ -133,6 +133,7 @@
                                     },
                                     "Bedrock Security Assessment": {
                                         "Type": "Task",
+                                        "Comment": "States.DataLimitExceeded is caught explicitly because the Step Functions docs say States.ALL does not catch it. ResultSelector drops the invoke metadata but cannot shrink a Lambda result over the 256 KiB quota.",
                                         "Resource": "arn:aws:states:::lambda:invoke",
                                         "Parameters": {
                                             "FunctionName": "${BedrockSecurityAssessmentFunction}",
@@ -142,6 +143,9 @@
                                                 "Region.$": "$.Region",
                                                 "RegionIndex.$": "$.RegionIndex"
                                             }
+                                        },
+                                        "ResultSelector": {
+                                            "Payload.$": "$.Payload"
                                         },
                                         "Retry": [
                                             {
@@ -158,6 +162,13 @@
                                             }
                                         ],
                                         "Catch": [
+                                            {
+                                                "ErrorEquals": [
+                                                    "States.DataLimitExceeded"
+                                                ],
+                                                "ResultPath": "$.assessmentError",
+                                                "Next": "Bedrock Assessment Incomplete"
+                                            },
                                             {
                                                 "ErrorEquals": [
                                                     "States.ALL"
@@ -207,6 +218,7 @@
                                     },
                                     "Sagemaker Security Assessment": {
                                         "Type": "Task",
+                                        "Comment": "States.DataLimitExceeded is caught explicitly because the Step Functions docs say States.ALL does not catch it. ResultSelector drops the invoke metadata but cannot shrink a Lambda result over the 256 KiB quota.",
                                         "Resource": "arn:aws:states:::lambda:invoke",
                                         "Parameters": {
                                             "FunctionName": "${SagemakerSecurityAssessmentFunction}",
@@ -216,6 +228,9 @@
                                                 "Region.$": "$.Region",
                                                 "RegionIndex.$": "$.RegionIndex"
                                             }
+                                        },
+                                        "ResultSelector": {
+                                            "Payload.$": "$.Payload"
                                         },
                                         "Retry": [
                                             {
@@ -232,6 +247,13 @@
                                             }
                                         ],
                                         "Catch": [
+                                            {
+                                                "ErrorEquals": [
+                                                    "States.DataLimitExceeded"
+                                                ],
+                                                "ResultPath": "$.assessmentError",
+                                                "Next": "Sagemaker Assessment Incomplete"
+                                            },
                                             {
                                                 "ErrorEquals": [
                                                     "States.ALL"
@@ -281,6 +303,7 @@
                                     },
                                     "AgentCore Security Assessment": {
                                         "Type": "Task",
+                                        "Comment": "States.DataLimitExceeded is caught explicitly because the Step Functions docs say States.ALL does not catch it. ResultSelector drops the invoke metadata but cannot shrink a Lambda result over the 256 KiB quota.",
                                         "Resource": "arn:aws:states:::lambda:invoke",
                                         "Parameters": {
                                             "FunctionName": "${AgentCoreSecurityAssessmentFunction}",
@@ -291,6 +314,9 @@
                                                 "RegionIndex.$": "$.RegionIndex",
                                                 "TargetRegions.$": "$.OriginalInput.ResolvedRegions.regions"
                                             }
+                                        },
+                                        "ResultSelector": {
+                                            "Payload.$": "$.Payload"
                                         },
                                         "Retry": [
                                             {
@@ -307,6 +333,13 @@
                                             }
                                         ],
                                         "Catch": [
+                                            {
+                                                "ErrorEquals": [
+                                                    "States.DataLimitExceeded"
+                                                ],
+                                                "ResultPath": "$.assessmentError",
+                                                "Next": "AgentCore Assessment Incomplete"
+                                            },
                                             {
                                                 "ErrorEquals": [
                                                     "States.ALL"
@@ -356,6 +389,7 @@
                                     },
                                     "AWS Agent Registry Security Assessment": {
                                         "Type": "Task",
+                                        "Comment": "States.DataLimitExceeded is caught explicitly because the Step Functions docs say States.ALL does not catch it. ResultSelector drops the invoke metadata but cannot shrink a Lambda result over the 256 KiB quota.",
                                         "Resource": "arn:aws:states:::lambda:invoke",
                                         "Parameters": {
                                             "FunctionName": "${AgentRegistrySecurityAssessmentFunction}",
@@ -365,6 +399,9 @@
                                                 "Region.$": "$.Region",
                                                 "RegionIndex.$": "$.RegionIndex"
                                             }
+                                        },
+                                        "ResultSelector": {
+                                            "Payload.$": "$.Payload"
                                         },
                                         "Retry": [
                                             {
@@ -381,6 +418,13 @@
                                             }
                                         ],
                                         "Catch": [
+                                            {
+                                                "ErrorEquals": [
+                                                    "States.DataLimitExceeded"
+                                                ],
+                                                "ResultPath": "$.assessmentError",
+                                                "Next": "AWS Agent Registry Assessment Incomplete"
+                                            },
                                             {
                                                 "ErrorEquals": [
                                                     "States.ALL"
@@ -481,6 +525,7 @@
                                     },
                                     "Responsible AI GRC Security Assessment": {
                                         "Type": "Task",
+                                        "Comment": "States.DataLimitExceeded is caught explicitly because the Step Functions docs say States.ALL does not catch it. ResultSelector drops the invoke metadata but cannot shrink a Lambda result over the 256 KiB quota.",
                                         "Resource": "arn:aws:states:::lambda:invoke",
                                         "Parameters": {
                                             "FunctionName": "${ResponsibleAIGRCAssessmentFunction}",
@@ -491,6 +536,9 @@
                                                 "RegionIndex.$": "$.RegionIndex",
                                                 "TargetRegions.$": "$.OriginalInput.ResolvedRegions.regions"
                                             }
+                                        },
+                                        "ResultSelector": {
+                                            "Payload.$": "$.Payload"
                                         },
                                         "Retry": [
                                             {
@@ -507,6 +555,13 @@
                                             }
                                         ],
                                         "Catch": [
+                                            {
+                                                "ErrorEquals": [
+                                                    "States.DataLimitExceeded"
+                                                ],
+                                                "ResultPath": "$.responsibleAIGRCError",
+                                                "Next": "Responsible AI GRC Assessment Incomplete"
+                                            },
                                             {
                                                 "ErrorEquals": [
                                                     "States.ALL"
@@ -566,6 +621,7 @@
                     },
                     "OWASP Security Assessment": {
                         "Type": "Task",
+                        "Comment": "States.DataLimitExceeded is caught explicitly because the Step Functions docs say States.ALL does not catch it. ResultSelector drops the invoke metadata but cannot shrink a Lambda result over the 256 KiB quota.",
                         "Resource": "arn:aws:states:::lambda:invoke",
                         "Parameters": {
                             "FunctionName": "${OWASPSecurityAssessmentFunction}",
@@ -576,6 +632,9 @@
                                 "RegionIndex.$": "$.RegionIndex",
                                 "ServiceSelection.$": "$.OriginalInput.ServiceSelection"
                             }
+                        },
+                        "ResultSelector": {
+                            "Payload.$": "$.Payload"
                         },
                         "Retry": [
                             {
@@ -592,6 +651,13 @@
                             }
                         ],
                         "Catch": [
+                            {
+                                "ErrorEquals": [
+                                    "States.DataLimitExceeded"
+                                ],
+                                "ResultPath": "$.owaspError",
+                                "Next": "OWASP Assessment Incomplete"
+                            },
                             {
                                 "ErrorEquals": [
                                     "States.ALL"
@@ -638,6 +704,9 @@
                     "Execution.$": "$$.Execution",
                     "OriginalInput.$": "$"
                 }
+            },
+            "ResultSelector": {
+                "Payload.$": "$.Payload"
             },
             "Retry": [
                 {

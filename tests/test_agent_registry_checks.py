@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 from botocore.exceptions import ClientError
 import pytest
 
-from tests.test_helpers import assert_finding_schema
+from tests.test_helpers import assert_finding_schema, assert_summary_response
 
 _REGISTRY_DIR = os.path.abspath(
     os.path.join(
@@ -275,6 +275,61 @@ def test_handler_uses_execution_name_for_cache_and_registry_csv_key():
     assert response["statusCode"] == 200
     get_cache.assert_called_once_with("exec-123")
     assert captured == {"execution_id": "exec-123", "region": "us-east-1"}
+
+
+def test_handler_response_is_a_summary_without_the_findings():
+    stale = [
+        {
+            "Check_ID": "AR-02",
+            "Finding": f"Stale access {i}",
+            "Finding_Details": "Synthetic stale-access row",
+            "Resolution": "Remove the unused permission.",
+            "Reference": "https://docs.aws.amazon.com/",
+            "Severity": "Medium",
+            "Status": "Failed",
+        }
+        for i in range(200)
+    ]
+    written = {}
+
+    def fake_csv(findings):
+        written["rows"] = list(findings)
+        return "csv"
+
+    with (
+        patch.object(agent_registry_app.boto3, "client", return_value=MagicMock()),
+        patch.object(
+            agent_registry_app,
+            "_get_permissions_cache",
+            return_value={"role_permissions": {}, "user_permissions": {}},
+        ),
+        patch.object(
+            agent_registry_app, "check_agent_registry_stale_access", return_value=stale
+        ),
+        patch.object(
+            agent_registry_app,
+            "get_agent_registry_inventory",
+            return_value=_registry_inventory(),
+        ),
+        patch.object(
+            agent_registry_app,
+            "get_agent_registry_record_inventory",
+            return_value=_record_inventory(),
+        ),
+        patch.object(agent_registry_app, "generate_csv_report", side_effect=fake_csv),
+        patch.object(agent_registry_app, "write_to_s3", return_value="s3://b/k"),
+    ):
+        response = agent_registry_app.lambda_handler(
+            {
+                "Execution": {"Name": "exec-123"},
+                "Region": "us-east-1",
+                "RegionIndex": 0,
+            },
+            None,
+        )
+
+    assert len(written["rows"]) >= len(stale)
+    assert assert_summary_response(response) == {"s3_url": "s3://b/k"}
 
 
 def test_registry_inventory_access_denied_is_indeterminate():
